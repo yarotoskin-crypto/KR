@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import jwt from 'jsonwebtoken'
+import pg from 'pg'
 import { connect, migrate } from '../src/db.js'
 import { createApp } from '../src/app.js'
 
@@ -13,7 +14,8 @@ const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
 const query = `date=${date}&time=18:00&guests=8`
 const first = { name: 'Павел', email: 'pavel@example.org', password: 'pass-code-123' }
 const second = { ...first, name: 'Мария', email: 'maria@example.org' }
-let directory, app, db, a, b, reservation
+const external = process.env.STOLIK_TEST_DATABASE_URL
+let directory, pool, schema, isolated, app, db, a, b, reservation
 
 async function request(method, path, status, token, payload) {
   const result = await app.inject({
@@ -29,14 +31,34 @@ async function request(method, path, status, token, payload) {
 }
 
 async function start() {
-  // URL намеренно пуст, тесты не подключаются к пользовательской базе.
-  db = await connect('', directory)
-  await migrate(db)
+  // DATABASE_URL разработчика не используется: либо временный каталог, либо отдельная схема.
+  db = await connect(isolated ?? '', directory)
+  if (isolated && !app) {
+    const other = await connect(isolated)
+    try {
+      await Promise.all([migrate(db), migrate(other)])
+    } finally {
+      await other.close()
+    }
+  } else {
+    await migrate(db)
+  }
   app = createApp(db, key)
 }
 
 before(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'stolik-test-'))
+  if (external) {
+    const url = new URL(external)
+    assert.ok(['postgres:', 'postgresql:'].includes(url.protocol))
+    pool = new pg.Pool({ connectionString: url.href })
+    const name = 'stolik_test_' + randomBytes(10).toString('hex')
+    await pool.query(`CREATE SCHEMA ${name}`)
+    schema = name
+    url.searchParams.set('options', '-c search_path=' + schema)
+    isolated = url.href
+  } else {
+    directory = await mkdtemp(join(tmpdir(), 'stolik-test-'))
+  }
   await start()
   a = await request('POST', '/auth/register', 201, null, first)
   b = await request('POST', '/auth/register', 201, null, second)
@@ -46,8 +68,17 @@ before(async () => {
 })
 
 after(async () => {
-  await app?.close()
-  if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 3 })
+  try {
+    if (app) await app.close()
+    else await db?.close()
+  } finally {
+    try {
+      if (schema) await pool.query(`DROP SCHEMA ${schema} CASCADE`)
+      if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 3 })
+    } finally {
+      await pool?.end()
+    }
+  }
 })
 
 test('Повторная миграция не дублирует данные. Меню и фильтры работают', async () => {
@@ -60,6 +91,7 @@ test('Повторная миграция не дублирует данные. 
   assert.equal((await request('GET', '/restaurants/3', 200)).menu.length, 6)
   await request('GET', '/restaurants/777', 404)
   await request('GET', '/restaurants?guests=3', 400)
+  await request('GET', '/restaurants?date=&time=&guests=', 400)
 })
 
 test('Хеши паролей различаются, пароль не попадает в ответ. Вход и дубликат email', async () => {
@@ -120,6 +152,11 @@ test('Два запроса на одно место дают одну брон�
   await request('PATCH', path, 404, other, reservation)
   await request('POST', path + '/cancel', 404, other)
   await request('DELETE', path, 404, other)
+  const otherUrl = '/restaurants/2/tables?' + query.replace('guests=8', 'guests=1')
+  const otherTable = (await request('GET', otherUrl, 200))[0]
+  await request('GET', otherUrl + '&excludeBookingId=' + booking.id, 404, owner)
+  await request('PATCH', path, 400, owner, { ...reservation, tableId: otherTable.id, guests: 1 })
+  assert.equal((await request('GET', path, 200, owner)).restaurantId, 1)
   const moved = await request('PATCH', path, 200, owner, { ...reservation, time: '20:00' })
   assert.equal(moved.time, '20:00')
   assert.equal((await request('POST', path + '/cancel', 200, owner)).status, 'cancelled')

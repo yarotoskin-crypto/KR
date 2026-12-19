@@ -20,7 +20,7 @@ export function restaurants(app, db) {
     const district = filter(location)
     let query = 'SELECT r.* FROM restaurants r'
     let params = []
-    if (date || time || guests) {
+    if ([date, time, guests].some(value => value !== undefined)) {
       const criteria = slot(req.query, true)
       query += ` WHERE EXISTS (SELECT 1 FROM dining_tables t WHERE t.restaurant_id=r.id AND ${available})`
       params = [criteria.guests, criteria.start, 0]
@@ -51,7 +51,9 @@ export function restaurants(app, db) {
       await app.authenticate(req)
       excluded = id(req.query.excludeBookingId)
       const booking = await db.query(
-        'SELECT id FROM bookings WHERE id=$1 AND user_id=$2 AND NOT cancelled', [excluded, req.userId])
+        `SELECT b.id FROM bookings b JOIN dining_tables t ON b.table_id=t.id
+         WHERE b.id=$1 AND b.user_id=$2 AND t.restaurant_id=$3 AND NOT b.cancelled`,
+        [excluded, req.userId, restaurantId])
       if (!booking.rows.length) throw new ApiError(404, 'Бронирование не найдено')
     }
     const { rows } = await db.query(`

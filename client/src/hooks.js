@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { request } from './api'
 import { authorized } from './session'
 
@@ -29,10 +29,12 @@ export function useResource(path, secure = false) {
 
 /** Общая обработка локальных ошибок формы и ответов на запросы изменения. */
 export function useAction() {
+  const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function run(action) {
-    if (busy) return
+    if (pending.current) return
+    pending.current = true
     setError('')
     setBusy(true)
     try {
@@ -40,6 +42,7 @@ export function useAction() {
     } catch (err) {
       setError(err.message)
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }

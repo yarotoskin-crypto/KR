@@ -15,13 +15,17 @@ async function one(db, userId, bookingId) {
   return found(rows[0])
 }
 
-async function fields(db, value) {
+async function fields(db, value, restaurantId) {
   const data = body(value, ['tableId', 'date', 'time', 'guests', 'note'])
   const { start, guests } = slot(data)
   const tableId = integer(data.tableId, 'Столик')
   const note = string(data.note === undefined ? '' : data.note, 'Пожелания', 0, 300)
-  const { rows } = await db.query('SELECT seats FROM dining_tables WHERE id=$1', [tableId])
-  if (found(rows[0]).seats < guests) throw new ApiError(400, 'За столиком недостаточно мест')
+  const { rows } = await db.query('SELECT seats, restaurant_id FROM dining_tables WHERE id=$1', [tableId])
+  const table = found(rows[0])
+  if (restaurantId !== undefined && table.restaurant_id !== restaurantId) {
+    throw new ApiError(400, 'Для переноса выберите столик в том же ресторане')
+  }
+  if (table.seats < guests) throw new ApiError(400, 'За столиком недостаточно мест')
   return [tableId, start, guests, note]
 }
 
@@ -30,15 +34,17 @@ async function change(db, req, cancel) {
   const bookingId = id(req.params.id)
   return db.transaction(async tx => {
     const { rows } = await tx.query(`
-      SELECT cancelled OR starts_at <= ${moscow} AS closed
-      FROM bookings WHERE id=$1 AND user_id=$2 FOR UPDATE`, [bookingId, req.userId])
-    if (found(rows[0]).closed) throw new ApiError(409, 'Изменить можно только предстоящую бронь')
+      SELECT b.cancelled OR b.starts_at <= ${moscow} AS closed, t.restaurant_id
+      FROM bookings b JOIN dining_tables t ON b.table_id=t.id
+      WHERE b.id=$1 AND b.user_id=$2 FOR UPDATE OF b`, [bookingId, req.userId])
+    const booking = found(rows[0])
+    if (booking.closed) throw new ApiError(409, 'Изменить можно только предстоящую бронь')
     if (cancel) {
       await tx.query('UPDATE bookings SET cancelled=true WHERE id=$1 AND user_id=$2',
         [bookingId, req.userId])
     } else {
       await tx.query(`UPDATE bookings SET table_id=$1, starts_at=$2, guests=$3, note=$4
-        WHERE id=$5 AND user_id=$6`, [...await fields(tx, req.body), bookingId, req.userId])
+        WHERE id=$5 AND user_id=$6`, [...await fields(tx, req.body, booking.restaurant_id), bookingId, req.userId])
     }
     return one(tx, req.userId, bookingId)
   })

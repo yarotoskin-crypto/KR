@@ -25,7 +25,8 @@ export async function connect(url = process.env.DATABASE_URL, dataDir = disk) {
         await client.query('BEGIN')
         const result = await work({
           query: (sql, params) => client.query(sql, params),
-          exec: sql => client.query(sql)
+          exec: sql => client.query(sql),
+          lockMigrations: () => client.query('SELECT pg_advisory_xact_lock(73510, 1)')
         })
         await client.query('COMMIT')
         return result
@@ -42,6 +43,9 @@ export async function connect(url = process.env.DATABASE_URL, dataDir = disk) {
 export async function migrate(db) {
   const files = (await readdir(migrations)).filter(f => f.endsWith('.sql')).sort()
   await db.transaction(async tx => {
+    // В отдельном PostgreSQL два процесса могут одновременно создавать таблицу учёта.
+    // Берём транзакционную блокировку до CREATE, в PGlite транзакции уже идут по очереди.
+    await tx.lockMigrations?.()
     await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now()
     )`)
