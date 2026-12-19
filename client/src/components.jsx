@@ -47,7 +47,7 @@ export function Submit({ busy, children, disabled }) {
   </button>
 }
 
-/** При смене даты на сегодня недоступные слоты не выбираются автоматически. */
+/** При смене даты на сегодня предлагаем ближайший будущий сеанс. */
 export function VisitFields({ value, onChange }) {
   const now = moscow()
   const change = e => {
@@ -65,7 +65,7 @@ export function VisitFields({ value, onChange }) {
     </label>
     <label>Время
       <select name="time" required value={value.time} onChange={change}>
-        {!value.time && <option value="" disabled>Нет мест</option>}
+        {!value.time && <option value="" disabled>Нет сеансов</option>}
         {times.map(time => <option key={time} disabled={value.date === now.date && time <= now.time}>{time}</option>)}
       </select>
     </label>

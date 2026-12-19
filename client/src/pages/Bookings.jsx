@@ -54,6 +54,7 @@ export function Bookings() {
     <Result resource={list}>{items =>
       [true, false].map(upcoming => {
         const rows = items.filter(item => (item.status === 'active') === upcoming)
+        if (upcoming) rows.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
         return <section key={String(upcoming)}>
           <h2 className="section-title">{upcoming ? 'Предстоящие' : 'История'} <small>{rows.length}</small></h2>
           {rows.length ? rows.map(item => <Ticket key={item.id} item={item} ask={setPending} />)

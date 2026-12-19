@@ -20,7 +20,7 @@ function IdentityFields({ name, setName, email, setEmail }) {
 
 function validate(name, email) {
   if (name != null && name.trim().length < 2) throw new Error('В имени нужно не менее двух символов.')
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error('Проверьте адрес электронной почты.')
+  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email.trim())) throw new Error('Проверьте адрес электронной почты.')
 }
 
 export function Auth({ register = false }) {
@@ -36,6 +36,7 @@ export function Auth({ register = false }) {
     e.preventDefault()
     action.run(async () => {
       validate(register ? name : null, email)
+      if (!password.trim()) throw new Error('Пароль не может состоять только из пробелов.')
       const body = { email: email.trim(), password }
       if (register) body.name = name.trim()
       const data = await request(register ? '/auth/register' : '/auth/login', { method: 'POST', body })

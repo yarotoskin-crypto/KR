@@ -28,6 +28,7 @@ export function BookingForm({ restaurantId, booking }) {
 
   function submit(e) {
     e.preventDefault()
+    if (!user) return
     action.run(async () => {
       const problem = visitError(visit)
       if (problem || !tableId) throw new Error(problem || 'Выберите свободный столик.')
