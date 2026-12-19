@@ -1,0 +1,21 @@
+{
+  "name": "za-stolom",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "local": "node scripts/local.mjs",
+    "dev": "node scripts/local.mjs --dev",
+    "build": "npm run build -w client",
+    "test": "npm test --workspaces",
+    "migrate": "npm run migrate -w server",
+    "seed": "npm run seed -w server",
+    "start": "npm start -w server"
+  }
+}
