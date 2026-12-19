@@ -58,35 +58,44 @@ function ReviewEditor({ restaurantId, current, reload, onCancel }) {
   </form>
 }
 
-function Reviews({ place, reload }) {
+function Reviews({ place, reload, refreshing }) {
   const { pathname, search } = useLocation()
   const user = useSession(s => s.user)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [notice, setNotice] = useState('')
   const action = useAction()
   const mine = place.reviews.find(review => review.userId === user?.id)
   function remove() {
     action.run(async () => {
       await authorized('/reviews/' + mine.id, { method: 'DELETE' })
+      setDeleting(false)
+      setNotice('Отзыв удалён')
       reload()
     })
   }
   return <section className="reviews">
     <h2>Отзывы <small>{place.reviews.length}</small></h2>
+    {notice && <p className="success" role="status">{notice}</p>}
+    {!place.reviews.length && <p className="muted">Отзывов пока нет.</p>}
     {place.reviews.map(review => <article key={review.id}>
       <div className="actions">
         <strong>{review.userName}</strong>
         <span className="rating"><Icon name="star" />{review.rating} / 5</span>
       </div>
       <p>{review.comment}</p>
-      {review === mine && !editing && <div className="actions">
-        <button className="text-button" onClick={() => setEditing(true)}>Изменить</button>
-        <button className="text-button" onClick={() => setDeleting(true)}>Удалить</button>
+      {review === mine && !editing && !refreshing && <div className="actions">
+        <button className="text-button" onClick={() => { setNotice(''); setEditing(true) }}>Изменить</button>
+        <button className="text-button" onClick={() => { setNotice(''); setDeleting(true) }}>Удалить</button>
       </div>}
     </article>)}
     {!user ? <Link to="/login" state={{ from: pathname + search }}>Войдите, чтобы оставить отзыв</Link>
-      : (!mine || editing) && <ReviewEditor restaurantId={place.id} current={mine}
-        reload={reload} onCancel={() => setEditing(false)} />}
+      : !refreshing && (!mine || editing) && <ReviewEditor restaurantId={place.id} current={mine}
+        reload={() => {
+          setEditing(false)
+          setNotice(mine ? 'Изменения сохранены' : 'Отзыв опубликован')
+          reload()
+        }} onCancel={() => setEditing(false)} />}
     {deleting && <Confirm title="Удалить отзыв?" confirmText="Удалить" onConfirm={remove}
       busy={action.busy} error={action.error} onCancel={() => { setDeleting(false); action.setError('') }}>
       Восстановить текст отзыва будет нельзя.
@@ -97,12 +106,19 @@ function Reviews({ place, reload }) {
 export function Restaurant() {
   const { id } = useParams()
   const { search } = useLocation()
-  const resource = useResource('/restaurants/' + encodeURIComponent(id))
+  const resource = useResource('/restaurants/' + encodeURIComponent(id), false, true)
   const filters = new URLSearchParams(search)
   filters.delete('table')
   return <>
     <Back to={filters.size ? '/?' + filters : '/'} />
-    <Result resource={resource}>{place => <div className="detail">
+    {!resource.data && <Result resource={resource}>{() => null}</Result>}
+    {resource.data && resource.error && <ErrorBox message={resource.error} retry={resource.reload} />}
+    {resource.data && <RestaurantDetail key={id} place={resource.data} resource={resource} />}
+  </>
+}
+
+function RestaurantDetail({ place, resource }) {
+  return <div className="detail">
       <section className="place">
         <div className="art"><img src={'/art/' + place.id + '.svg'} alt="" /></div>
         <p className="eyebrow">{place.cuisine} кухня</p>
@@ -113,8 +129,7 @@ export function Restaurant() {
       <aside><BookingForm restaurantId={place.id} /></aside>
       <div className="more">
         <Menu items={place.menu} />
-        <Reviews place={place} reload={resource.reload} />
+        <Reviews place={place} reload={resource.reload} refreshing={resource.busy} />
       </div>
-    </div>}</Result>
-  </>
+    </div>
 }

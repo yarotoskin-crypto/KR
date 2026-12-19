@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addDays, defaultVisit, guestLabel, moscow, visitError } from '../src/visit.js'
+import { addDays, changeVisitDate, defaultVisit, guestLabel, moscow, visitError } from '../src/visit.js'
 
 const now = { date: '2026-12-19', time: '18:00' }
 const visit = { date: now.date, time: '20:00', guests: 2 }
@@ -17,6 +17,16 @@ test('Учитывается переход между месяцами и ви�
 test('Предложенный сеанс начинается в будущем, в том числе после закрытия', () => {
   assert.deepEqual(defaultVisit(now), visit)
   assert.deepEqual(defaultVisit({ ...now, time: '22:00' }), { ...visit, date: '2026-12-20', time: '18:00' })
+})
+
+test('Смена даты восстанавливает время после дня без оставшихся сеансов', () => {
+  const late = { ...now, time: '22:10' }
+  const today = changeVisitDate({ ...visit, date: '2026-12-20' }, late.date, late)
+  assert.equal(today.time, '')
+  assert.deepEqual(changeVisitDate(today, '2026-12-20', late), {
+    date: '2026-12-20', time: '18:00', guests: 2,
+  })
+  assert.equal(changeVisitDate({ ...visit, time: '12:00' }, now.date, now).time, '20:00')
 })
 
 test('Начало текущего сеанса и время вне расписания недоступны', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { addDays, guestLabel, guests, moscow, times } from './visit'
+import { addDays, changeVisitDate, guestLabel, guests, moscow, times } from './visit'
 
 const paths = {
   user: 'M20 21a8 8 0 0 0-16 0M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
@@ -52,11 +52,9 @@ export function VisitFields({ value, onChange }) {
   const now = moscow()
   const change = e => {
     const { name, value: input } = e.target
-    const next = { ...value, [name]: name === 'guests' ? Number(input) : input }
-    if (name === 'date' && input === now.date && next.time <= now.time) {
-      next.time = times.find(t => t > now.time) || ''
-    }
-    onChange(next)
+    onChange(name === 'date'
+      ? changeVisitDate(value, input, now)
+      : { ...value, [name]: name === 'guests' ? Number(input) : input })
   }
   return <div className="visit-fields">
     <label>Дата

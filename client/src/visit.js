@@ -18,6 +18,14 @@ export function defaultVisit(now = moscow()) {
   return { date: time ? now.date : addDays(now.date, 1), time: time || '18:00', guests: 2 }
 }
 
+export function changeVisitDate(visit, date, now = moscow()) {
+  const available = date === now.date ? times.filter(time => time > now.time) : times
+  const time = available.includes(visit.time)
+    ? visit.time
+    : date === now.date ? (available[0] ?? '') : '18:00'
+  return { ...visit, date, time }
+}
+
 export function visitError(visit, now = moscow()) {
   const { date, time, guests: count } = visit
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < now.date || date > addDays(now.date, 30)

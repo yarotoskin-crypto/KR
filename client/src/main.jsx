@@ -21,8 +21,12 @@ function App() {
   useEffect(() => { restore() }, [restore])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return <>
+    <a className="skip-link" href="#content" onClick={event => {
+      event.preventDefault()
+      document.getElementById('content').focus()
+    }}>Перейти к содержанию</a>
     <header>
-      <nav className="wrap">
+      <nav className="wrap" aria-label="Основная навигация">
         <Link className="brand" to="/"><img src="/mark.svg" alt="" />За столом</Link>
         <div className="nav-links">
           <NavLink to="/" end>Рестораны</NavLink>
@@ -33,7 +37,7 @@ function App() {
         </NavLink>
       </nav>
     </header>
-    <main className="wrap">
+    <main className="wrap" id="content" tabIndex={-1}>
       {token && !user ? error ? <>
         <ErrorBox message={error} retry={restore} />
         <button className="text-button" onClick={() => signOut()}>Выйти</button>

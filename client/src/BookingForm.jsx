@@ -17,12 +17,15 @@ export function BookingForm({ restaurantId, booking }) {
     ? { date: booking.date, time: booking.time, guests: booking.guests }
     : readVisit(params))
   const [selected, setSelected] = useState(booking?.tableId ?? Number(params.get('table')))
+  const [pickAgain, setPickAgain] = useState(false)
   const [note, setNote] = useState(booking?.note || '')
   const issue = visitError(visit)
   const path = '/restaurants/' + restaurantId
   const tables = useResource(issue ? null : path + '/tables?' +
     query({ ...visit, excludeBookingId: booking?.id }), Boolean(booking))
-  const tableId = tables.data?.some(table => table.id === selected) ? selected : tables.data?.[0]?.id
+  const tableId = tables.data?.some(table => table.id === selected)
+    ? selected
+    : pickAgain ? undefined : tables.data?.[0]?.id
   // До входа не передаём контактные данные. Сохраняем только выбранный сеанс и стол.
   const from = path + '?' + query({ ...visit, table: tableId })
 
@@ -41,7 +44,11 @@ export function BookingForm({ restaurantId, booking }) {
           replace: true, state: { notice: booking ? 'Бронирование изменено' : 'Столик забронирован' },
         })
       } catch (error) {
-        if (error.status === 409) tables.reload()
+        if (error.status === 409) {
+          setSelected(null)
+          setPickAgain(true)
+          tables.reload()
+        }
         throw error
       }
     })
@@ -51,6 +58,7 @@ export function BookingForm({ restaurantId, booking }) {
     <VisitFields value={visit} onChange={next => {
       setVisit(next)
       setSelected(null)
+      setPickAgain(false)
       action.setError('')
     }} />
     <div className="meta"><Icon name="clock" />На 2 часа · время московское</div>
@@ -61,8 +69,8 @@ export function BookingForm({ restaurantId, booking }) {
         <div className="table-options">
           {items.map(table => <label key={table.id} className={table.id === tableId ? 'chosen' : ''}>
             <input type="radio" name="table" checked={table.id === tableId}
-              onChange={() => { setSelected(table.id); action.setError('') }} />
-            <span>№ {table.number} · {table.seats} {table.seats < 5 ? 'места' : 'мест'}</span>
+              onChange={() => { setSelected(table.id); setPickAgain(false); action.setError('') }} />
+            <span>№ {table.number} · {table.seats} {table.seats === 1 ? 'место' : table.seats < 5 ? 'места' : 'мест'}</span>
             <small>{table.zone}</small>
           </label>)}
         </div>

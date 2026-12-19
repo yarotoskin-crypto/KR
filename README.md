@@ -7,7 +7,7 @@
 Нужны Node.js 22.12 или новее (проверять командой `node -v`) и npm. Команды выполняются из корня проекта. В Windows PowerShell при запрете запуска npm.ps1 используйте npm.cmd.
 
 ```sh
-npm install
+npm ci
 npm run local
 ```
 

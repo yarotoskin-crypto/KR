@@ -69,6 +69,20 @@ nav .brand { gap: 11px; font: bold 1.9rem var(--serif); letter-spacing: -.045em;
 footer { border-top: 1px solid var(--line); color: var(--muted); padding-block: 24px; font-size: .9rem }
 footer .wrap { flex-wrap: wrap; gap: 4px 16px }
 
+/* Быстрый переход к содержимому для клавиатуры. */
+.skip-link {
+  position: fixed;
+  inset: 12px auto auto 12px;
+  z-index: 3;
+  transform: translateY(calc(-100% - 24px));
+  border-radius: 8px;
+  padding: 10px 16px;
+  color: white;
+  background: var(--ink);
+}
+.skip-link:focus { transform: none }
+main:focus { outline: none }
+
 /* Поля и состояния */
 input, select, textarea, button { font: inherit; color: inherit; min-width: 0 }
 button, select { cursor: pointer }

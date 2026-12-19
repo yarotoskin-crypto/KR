@@ -1,6 +1,6 @@
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -15,7 +15,7 @@ const query = `date=${date}&time=18:00&guests=8`
 const first = { name: 'Павел', email: 'pavel@example.org', password: 'pass-code-123' }
 const second = { ...first, name: 'Мария', email: 'maria@example.org' }
 const external = process.env.STOLIK_TEST_DATABASE_URL
-let directory, pool, schema, isolated, app, db, a, b, reservation
+let directory, pool, schema, isolated, app, db, a, b, reservation, routes
 
 async function request(method, path, status, token, payload) {
   const result = await app.inject({
@@ -44,6 +44,10 @@ async function start() {
     await migrate(db)
   }
   app = createApp(db, key)
+  routes = new Set()
+  app.addHook('onRoute', ({ method, url }) => {
+    if (url.startsWith('/api/') && method !== 'HEAD') routes.add(method + ' ' + url)
+  })
 }
 
 before(async () => {
@@ -79,6 +83,14 @@ after(async () => {
       await pool?.end()
     }
   }
+})
+
+test('OpenAPI описывает все операции, проверка доступности базы отвечает', async () => {
+  const spec = JSON.parse(await readFile(new URL('../../docs/openapi.json', import.meta.url), 'utf8'))
+  const documented = Object.entries(spec.paths).flatMap(([path, item]) =>
+    Object.keys(item).map(method => method.toUpperCase() + ' /api' + path.replace(/\{(\w+)\}/g, ':$1')))
+  assert.deepEqual([...routes].sort(), documented.sort())
+  assert.deepEqual(await request('GET', '/health', 200), { status: 'ok' })
 })
 
 test('Повторная миграция не дублирует данные. Меню и фильтры работают', async () => {
