@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.data/
+.jwt-secret
+*.log
+coverage/
+.vscode/
+.DS_Store
